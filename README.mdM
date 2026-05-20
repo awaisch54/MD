@@ -1,0 +1,192 @@
+# ImagePro v2.1 - Ultra-Fast Image Downloader
+
+A professional, lightning-fast image downloader with a super smooth UI. Search and download high-quality images from Bing and Wikimedia Commons instantly.
+
+## Features
+
+✨ **Ultra-Fast Performance**
+- Optimized for free hosting environments
+- Lazy loading for images
+- Smooth animations and transitions
+- Minimal CSS and JavaScript overhead
+
+🎨 **Beautiful UI**
+- Modern, responsive design
+- Smooth hover effects and animations
+- Transparent WhatsApp channel integration
+- Mobile-friendly interface
+
+📱 **Cross-Platform**
+- Works on desktop, tablet, and mobile
+- Responsive grid layout
+- Touch-friendly buttons
+
+🔍 **Powerful Search**
+- Search from Bing Images
+- Fallback to Wikimedia Commons
+- Real-time visitor counter
+- Fast image retrieval
+
+## Installation
+
+### For InfinityFree Hosting
+
+1. Log in to your **InfinityFree Control Panel**
+2. Open the **Online File Manager** (htdocs folder)
+3. Upload the following files:
+   - `index.php`
+   - `total_user.php`
+4. Create a new folder named `data` inside `htdocs`
+5. Set folder permissions to `755` or `777`
+
+### For Local Testing
+
+```bash
+cd /path/to/imagepro
+php -S 127.0.0.1:8080
+```
+
+Then open `http://127.0.0.1:8080` in your browser.
+
+## File Structure
+
+```
+imagepro/
+├── index.php          # Main application file
+├── total_user.php     # Visitor counter API
+├── data/              # Data storage directory
+│   └── visitors.txt   # Visitor count file
+└── README.md          # This file
+```
+
+## Features Explained
+
+### Visitor Counter
+- Tracks total page views
+- Stored in `data/visitors.txt`
+- Non-blocking API calls
+- InfinityFree compatible
+
+### Image Search
+- **Bing Images**: Primary source with 30+ images
+- **Wikimedia Commons**: Fallback source for diverse results
+- **Lazy Loading**: Images load as you scroll
+- **Error Handling**: Gracefully handles failed images
+
+### WhatsApp Integration
+- Transparent button with blur effect
+- Fixed position on bottom-right
+- Links to your WhatsApp channel
+- Smooth animations
+
+## Performance Optimizations
+
+- CSS animations using `cubic-bezier` for smooth motion
+- `will-change` property for GPU acceleration
+- Intersection Observer for lazy loading
+- Minimal JavaScript footprint
+- Optimized image delivery
+- Efficient cURL requests with timeouts
+
+## Browser Support
+
+- Chrome/Edge 90+
+- Firefox 88+
+- Safari 14+
+- Mobile browsers (iOS Safari, Chrome Mobile)
+
+## Customization
+
+### Change WhatsApp Channel Link
+Edit line in `index.php`:
+```html
+<a href="https://whatsapp.com/channel/YOUR_CHANNEL_ID" ...>
+```
+
+### Modify Colors
+Edit CSS variables in `<style>`:
+```css
+:root {
+    --primary: #0f172a;
+    --accent: #3b82f6;
+    /* ... */
+}
+```
+
+### Adjust Grid Layout
+Change grid columns in CSS:
+```css
+grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+```
+
+## Troubleshooting
+
+### Images Not Loading
+- Check internet connection
+- Verify cURL is enabled in PHP
+- Check file permissions on `data/` folder
+
+### Visitor Counter Not Working
+- Ensure `data/` folder exists
+- Set folder permissions to `755` or `777`
+- Check PHP write permissions
+
+### Slow Performance
+- Clear browser cache
+- Check server response time
+- Verify image sources are accessible
+
+## API Endpoints
+
+### total_user.php
+
+**Get Visitor Count:**
+```
+GET /total_user.php?action=get
+```
+
+Response:
+```json
+{
+    "success": true,
+    "count": 1234,
+    "timestamp": 1710750000
+}
+```
+
+**Increment Visitor Count:**
+```
+GET /total_user.php?action=increment
+```
+
+Response:
+```json
+{
+    "success": true,
+    "count": 1235,
+    "timestamp": 1710750000
+}
+```
+
+## Security
+
+- Base64 encoding for download URLs
+- URL validation before download
+- SSL verification disabled for free hosting (safe for image downloads)
+- HTML entity encoding for user input
+- Error reporting disabled in production
+
+## License
+
+This project is open source and free to use.
+
+## Support
+
+Join our WhatsApp channel for updates and support:
+https://whatsapp.com/channel/0029VavHzv259PwTIz1XxJ09
+
+---
+
+**Version:** 2.1  
+**Last Updated:** March 2026  
+**Optimized for:** InfinityFree & Free Hosting Environments

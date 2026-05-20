@@ -1,0 +1,272 @@
+<?php
+/**
+ * Visitor Counter API with IP-Based Tracking
+ * Handles visitor tracking for Image Pro
+ * InfinityFree Compatible
+ */
+
+header('Content-Type: application/json');
+
+// Configuration
+$counter_file = __DIR__ . '/data/visitors.txt';
+$ip_log_file = __DIR__ . '/data/ip_log.txt';
+$data_dir = __DIR__ . '/data';
+
+// Ensure data directory exists
+if (!is_dir($data_dir)) {
+    @mkdir($data_dir, 0755, true);
+}
+
+// Initialize counter file
+if (!file_exists($counter_file)) {
+    file_put_contents($counter_file, '0');
+}
+
+// Initialize IP log file
+if (!file_exists($ip_log_file)) {
+    file_put_contents($ip_log_file, '');
+}
+
+/**
+ * Get client IP address
+ */
+function get_client_ip() {
+    // Check for shared internet
+    if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
+        $ip = $_SERVER['HTTP_CLIENT_IP'];
+    }
+    // Check for IP passed from proxy
+    elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+        // Handle multiple IPs (take the first one)
+        $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+        $ip = trim($ips[0]);
+    }
+    // Check for remote address
+    else {
+        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+    }
+    
+    // Validate IP
+    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+        return $ip;
+    }
+    
+    return '0.0.0.0';
+}
+
+/**
+ * Check if IP has been counted today
+ */
+function ip_counted_today($ip) {
+    global $ip_log_file;
+    
+    if (!file_exists($ip_log_file)) {
+        return false;
+    }
+    
+    $today = date('Y-m-d');
+    $log_content = file_get_contents($ip_log_file);
+    $lines = explode("\n", trim($log_content));
+    
+    foreach ($lines as $line) {
+        if (empty($line)) continue;
+        
+        $parts = explode('|', $line);
+        if (count($parts) >= 2) {
+            $logged_ip = $parts[0];
+            $logged_date = $parts[1];
+            
+            if ($logged_ip === $ip && $logged_date === $today) {
+                return true;
+            }
+        }
+    }
+    
+    return false;
+}
+
+/**
+ * Log IP address with timestamp
+ */
+function log_ip($ip) {
+    global $ip_log_file;
+    
+    $today = date('Y-m-d');
+    $timestamp = date('Y-m-d H:i:s');
+    $log_entry = $ip . '|' . $today . '|' . $timestamp . "\n";
+    
+    // Append to log file
+    file_put_contents($ip_log_file, $log_entry, FILE_APPEND | LOCK_EX);
+}
+
+/**
+ * Get current count
+ */
+function get_visitor_count() {
+    global $counter_file;
+    
+    if (!file_exists($counter_file)) {
+        return 0;
+    }
+    
+    $content = file_get_contents($counter_file);
+    return (int)$content ?: 0;
+}
+
+/**
+ * Increment counter (only if IP hasn't been counted today)
+ */
+function increment_counter() {
+    global $counter_file;
+    
+    $ip = get_client_ip();
+    
+    // Check if this IP has already been counted today
+    if (ip_counted_today($ip)) {
+        // Return current count without incrementing
+        return get_visitor_count();
+    }
+    
+    // Log this IP
+    log_ip($ip);
+    
+    // Increment counter
+    $count = get_visitor_count();
+    $count++;
+    
+    // Write with error handling
+    file_put_contents($counter_file, (string)$count, LOCK_EX);
+    
+    return $count;
+}
+
+/**
+ * Get visitor statistics
+ */
+function get_statistics() {
+    global $ip_log_file;
+    
+    $stats = [
+        'total_visitors' => get_visitor_count(),
+        'unique_ips_today' => 0,
+        'unique_ips_total' => 0,
+    ];
+    
+    if (file_exists($ip_log_file)) {
+        $log_content = file_get_contents($ip_log_file);
+        $lines = explode("\n", trim($log_content));
+        
+        $today = date('Y-m-d');
+        $unique_ips_today = [];
+        $unique_ips_total = [];
+        
+        foreach ($lines as $line) {
+            if (empty($line)) continue;
+            
+            $parts = explode('|', $line);
+            if (count($parts) >= 2) {
+                $ip = $parts[0];
+                $date = $parts[1];
+                
+                // Count unique IPs today
+                if ($date === $today) {
+                    $unique_ips_today[$ip] = true;
+                }
+                
+                // Count all unique IPs
+                $unique_ips_total[$ip] = true;
+            }
+        }
+        
+        $stats['unique_ips_today'] = count($unique_ips_today);
+        $stats['unique_ips_total'] = count($unique_ips_total);
+    }
+    
+    return $stats;
+}
+
+/**
+ * Clean old IP logs (older than 30 days)
+ */
+function cleanup_old_logs() {
+    global $ip_log_file;
+    
+    if (!file_exists($ip_log_file)) {
+        return;
+    }
+    
+    $log_content = file_get_contents($ip_log_file);
+    $lines = explode("\n", trim($log_content));
+    
+    $cutoff_date = date('Y-m-d', strtotime('-30 days'));
+    $new_lines = [];
+    
+    foreach ($lines as $line) {
+        if (empty($line)) continue;
+        
+        $parts = explode('|', $line);
+        if (count($parts) >= 2) {
+            $date = $parts[1];
+            
+            // Keep only logs from the last 30 days
+            if ($date >= $cutoff_date) {
+                $new_lines[] = $line;
+            }
+        }
+    }
+    
+    // Write cleaned log
+    file_put_contents($ip_log_file, implode("\n", $new_lines) . "\n", LOCK_EX);
+}
+
+// Clean old logs occasionally (1 in 100 requests)
+if (rand(1, 100) === 1) {
+    cleanup_old_logs();
+}
+
+// Handle requests
+$action = isset($_GET['action']) ? $_GET['action'] : 'get';
+
+switch ($action) {
+    case 'get':
+        $stats = get_statistics();
+        echo json_encode([
+            'success' => true,
+            'count' => $stats['total_visitors'],
+            'unique_today' => $stats['unique_ips_today'],
+            'unique_total' => $stats['unique_ips_total'],
+            'client_ip' => get_client_ip(),
+            'timestamp' => time()
+        ]);
+        break;
+    
+    case 'increment':
+        $new_count = increment_counter();
+        $stats = get_statistics();
+        echo json_encode([
+            'success' => true,
+            'count' => $new_count,
+            'unique_today' => $stats['unique_ips_today'],
+            'unique_total' => $stats['unique_ips_total'],
+            'client_ip' => get_client_ip(),
+            'timestamp' => time()
+        ]);
+        break;
+    
+    case 'stats':
+        $stats = get_statistics();
+        echo json_encode([
+            'success' => true,
+            'stats' => $stats,
+            'timestamp' => time()
+        ]);
+        break;
+    
+    default:
+        echo json_encode([
+            'success' => false,
+            'error' => 'Invalid action',
+            'timestamp' => time()
+        ]);
+}
+?>
